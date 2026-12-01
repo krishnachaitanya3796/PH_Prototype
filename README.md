@@ -1,40 +1,41 @@
-# Covorro Philippines E-Invoicing Prototype — recovered source baseline
+# Covorro Philippines E-Invoicing Prototype
 
-This repository now contains a recoverable copy of the production prototype bundle from Vercel deployment `dpl_Eu19ZVrcCNaKLmZLXZ6aGm45myW1`.
+## Recovered and repaired source baseline
 
-## Rebuild the application source
+This repository contains the repaired frontend source snapshot deployed under Vercel deployment `dpl_6HXC189PVVehnHUknYifFkpL3fdy`.
 
-The production bundle was stored as gzip and split into three Base64 text parts because the original deployment asset was compressed. Run:
+### Rebuild source
+
+Run:
 
 ```bash
 python3 rebuild_source.py
 ```
 
-This creates `index.html` in the repository root. Expected source SHA-256:
+This reconstructs `index.html` from the checked-in gzip bundle and verifies its SHA-256:
 
-`a33a4372a2c65bdcd6af86c47121e9cdd18484ed220822710b416f9ac3756566`
+`117b3d9c09c86d14b3ad38e1c263660632781c33c0b313e93c2d8d3705c7e237`
 
-Expected compressed bundle SHA-256:
+The gzip bundle is split across `source/fixed-app.bin.b64.part1` through `part4`.
 
-`b172402db9240ee0a6b1a738d321e334758fd710b1b667a4427fcd0aaee1e012`
+## Production deployment
 
-## Deployment reference
-
-- Vercel project: `covorro-einvoice-prototype`
+- Project: `covorro-einvoice-prototype`
 - Production URL: https://covorro-einvoice-prototype.vercel.app/
-- Recovered deployment: `dpl_Eu19ZVrcCNaKLmZLXZ6aGm45myW1`
-- Vercel package paths: `src/index.html` (loader) and `src/app.bin` (gzip application bundle)
+- Current deployment: `dpl_6HXC189PVVehnHUknYifFkpL3fdy`
+- Previous deployment: `dpl_BboV6o1y6FFR4v62vDJ6x2n6rXZW`
+- Recovered source deployment: `dpl_Eu19ZVrcCNaKLmZLXZ6aGm45myW1`
 
-## Important implementation boundary
+## CR-PROT-001 — Restore production prototype
 
-This is a recovered, deployable prototype source baseline, not a production integration package. The UI and client-side workflows include prototype/simulated actions. BIR submission, customer email delivery, and other external actions must not be represented as live integrations unless separately implemented and connected.
+- Recreated Vercel's root loader and compressed app asset.
+- Corrected an embedded script block in the invoice document template that caused a JavaScript syntax error during page load.
+- Removed the accidentally embedded duplicate Options/Bulk Action patch from the invoice print template; the application-level action patch remains separate.
+- Verified homepage and app asset return HTTP 200.
+- Browser smoke test passed: application title and invoice table render; all five inline scripts parse; no browser page or console errors.
 
-## Working with a developer
+## Developer handoff notes
 
-1. Clone this repository.
-2. Run `python3 rebuild_source.py`.
-3. Open `index.html` to inspect the single-file app source.
-4. Review and modularize it into maintainable components, add environment/configuration documentation, and implement real APIs only against approved BIR specifications and credentials.
-5. Keep changes in feature branches and commit each approved change request separately.
+This is a recovered frontend prototype source snapshot. It does not include secrets, credentials, backend services, a production database, or live BIR/customer-email integrations. Actions that are labelled simulated in the application must not be represented as live integrations without separate implementation and approval.
 
-The recovered file is a source snapshot. It does not include secrets, credentials, backend services, a database, or proof of live third-party integrations.
+Use a feature branch for every new change request. Preserve the CR and deployment history; do not overwrite prior release records.
