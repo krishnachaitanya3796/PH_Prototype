@@ -42,7 +42,7 @@
       // CR-PROT-007: change only the Review & Submit action button label.
       const parsedApp = new DOMParser().parseFromString(html, 'text/html');
       const submitLabelButtons = [...parsedApp.querySelectorAll('button')].filter(button =>
-        button.textContent.replace(/\\s+/g, ' ').trim() === 'Submit to BIR'
+        button.textContent.trim() === 'Submit to BIR'
       );
       if (submitLabelButtons.length !== 1) {
         throw new Error('CR-PROT-007 expected exactly one Submit to BIR button; found ' + submitLabelButtons.length);
@@ -56,10 +56,10 @@
           changed = true;
         }
       }
-      if (!changed || submitButton.textContent.replace(/\\s+/g, ' ').trim() !== 'Submit') {
+      if (!changed || submitButton.textContent.trim() !== 'Submit') {
         throw new Error('CR-PROT-007 could not safely update the button label');
       }
-      html = '<!doctype html>\\n' + parsedApp.documentElement.outerHTML;
+      html = '<!doctype html>\n' + parsedApp.documentElement.outerHTML;
 
       // CR-PROT-005: isolated UI transformation of the recovered prototype HTML.
       const headerStart = html.indexOf('<div class="profile">');
