@@ -41,7 +41,7 @@
 
       // CR-PROT-005: isolated UI transformation of the recovered prototype HTML.
       const headerStart = html.indexOf('<div class="profile">');
-      const headerEnd = html.indexOf('</div></header>', headerStart) + '</div>'.length;
+      const headerEnd = html.indexOf('</div></header>', headerStart) + '</div></header>'.length;
       if (headerStart < 0 || headerEnd <= headerStart) throw new Error('CR-PROT-005 header anchor not found');
       const headerReplacement = '<div class="profile"><button id="settingsTrigger" class="settings-trigger" aria-label="Settings" aria-expanded="false" onclick="toggleSettingsMenu(event)">⚙</button><button class="avatar" onclick="toggleUserMenu()" aria-label="User menu">SK <span class="avatar-caret">⌄</span></button><div id="userMenu" class="user-menu hidden"><b>Sandeep Kumar</b><small>Member Since : 15-11-2026</small><button onclick="showPage(\\'login\\')">Sign Out</button></div></div></header>';
       html = html.slice(0, headerStart) + headerReplacement + html.slice(headerEnd);
