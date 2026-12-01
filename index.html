@@ -42,22 +42,21 @@
       // CR-PROT-007: change only the Review & Submit action button label.
       const parsedApp = new DOMParser().parseFromString(html, 'text/html');
       const submitLabelButtons = [...parsedApp.querySelectorAll('button')].filter(button =>
-        button.textContent.trim() === 'Submit to BIR'
+        ['Submit', 'Submit to BIR'].includes(button.textContent.trim())
       );
       if (submitLabelButtons.length !== 1) {
-        throw new Error('CR-PROT-007 expected exactly one Submit to BIR button; found ' + submitLabelButtons.length);
+        throw new Error('CR-PROT-009 expected exactly one Submit action button (Submit or Submit to BIR); found ' + submitLabelButtons.length);
       }
       const submitButton = submitLabelButtons[0];
       const walker = parsedApp.createTreeWalker(submitButton, NodeFilter.SHOW_TEXT);
-      let labelNode, changed = false;
+      let labelNode;
       while ((labelNode = walker.nextNode())) {
         if (labelNode.nodeValue.includes('Submit to BIR')) {
           labelNode.nodeValue = labelNode.nodeValue.replace('Submit to BIR', 'Submit');
-          changed = true;
         }
       }
-      if (!changed || submitButton.textContent.trim() !== 'Submit') {
-        throw new Error('CR-PROT-007 could not safely update the button label');
+      if (submitButton.textContent.trim() !== 'Submit') {
+        throw new Error('CR-PROT-009 could not safely normalise the Submit action button');
       }
       html = '<!doctype html>\n' + parsedApp.documentElement.outerHTML;
 
