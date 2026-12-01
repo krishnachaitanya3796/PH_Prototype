@@ -39,26 +39,16 @@
         throw new Error('The downloaded application bundle failed its content check');
       }
 
-      // CR-PROT-007: change only the Review & Submit action button label.
-      const parsedApp = new DOMParser().parseFromString(html, 'text/html');
-      const submitLabelButtons = [...parsedApp.querySelectorAll('button')].filter(button =>
-        ['Submit', 'Submit to BIR'].includes(button.textContent.trim())
-      );
-      if (submitLabelButtons.length !== 1) {
-        throw new Error('CR-PROT-009 expected exactly one Submit action button (Submit or Submit to BIR); found ' + submitLabelButtons.length);
+      // CR-PROT-007: the Review & Submit button is created dynamically by the invoice wizard.
+      // Change only its visible label; preserve the existing click handler and submission behaviour.
+      const submitLabelAnchor = "next.textContent=n===4?'Submit to BIR':'Continue'";
+      if (!html.includes(submitLabelAnchor)) {
+        throw new Error('CR-PROT-009 could not find the Review & Submit button label source');
       }
-      const submitButton = submitLabelButtons[0];
-      const walker = parsedApp.createTreeWalker(submitButton, NodeFilter.SHOW_TEXT);
-      let labelNode;
-      while ((labelNode = walker.nextNode())) {
-        if (labelNode.nodeValue.includes('Submit to BIR')) {
-          labelNode.nodeValue = labelNode.nodeValue.replace('Submit to BIR', 'Submit');
-        }
+      html = html.replace(submitLabelAnchor, "next.textContent=n===4?'Submit':'Continue'");
+      if (html.includes(submitLabelAnchor)) {
+        throw new Error('CR-PROT-009 failed to update the Review & Submit button label');
       }
-      if (submitButton.textContent.trim() !== 'Submit') {
-        throw new Error('CR-PROT-009 could not safely normalise the Submit action button');
-      }
-      html = '<!doctype html>\n' + parsedApp.documentElement.outerHTML;
 
       // CR-PROT-005: isolated UI transformation of the recovered prototype HTML.
       const headerStart = html.indexOf('<div class="profile">');
