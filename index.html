@@ -43,7 +43,7 @@
       const headerStart = html.indexOf('<div class="profile">');
       const headerEnd = html.indexOf('</div></header>', headerStart) + '</div></header>'.length;
       if (headerStart < 0 || headerEnd <= headerStart) throw new Error('CR-PROT-005 header anchor not found');
-      const headerReplacement = '<div class="profile"><button id="settingsTrigger" class="settings-trigger" aria-label="Settings" aria-expanded="false" onclick="toggleSettingsMenu(event)">⚙</button><button class="avatar" onclick="toggleUserMenu()" aria-label="User menu">SK <span class="avatar-caret">⌄</span></button><div id="userMenu" class="user-menu hidden"><b>Sandeep Kumar</b><small>Member Since : 15-11-2026</small><button onclick="showPage(\\'login\\')">Sign Out</button></div></div></header>';
+      const headerReplacement = `<div class="profile"><button id="settingsTrigger" class="settings-trigger" aria-label="Settings" aria-expanded="false" onclick="toggleSettingsMenu(event)">⚙</button><button class="avatar" onclick="toggleUserMenu()" aria-label="User menu">SK <span class="avatar-caret">⌄</span></button><div id="userMenu" class="user-menu hidden"><b>Sandeep Kumar</b><small>Member Since : 15-11-2026</small><button onclick="showPage('login')">Sign Out</button></div></div></header>`;
       html = html.slice(0, headerStart) + headerReplacement + html.slice(headerEnd);
       const settingsMenu = '<div id="settingsMenu" class="settings-popover hidden" role="menu"><div class="settings-popover-column"><h3>E-Invoice</h3><button data-setting-menu="tax">▤ Tax Classification &amp; VAT</button><button data-setting-menu="bir">▤ BIR EIS Credentials</button><button data-setting-menu="permit">▤ Permit to Issue</button><button data-setting-menu="documents">▤ Registration documents</button><button data-setting-menu="audit">▤ Audit Trail</button><button data-setting-menu="mfa">♙ Multi-Factor Authentication</button><button data-setting-menu="webhook">☷ Webhook Settings</button><button data-setting-menu="validations">☷ Custom Validations</button><button data-setting-menu="sftp">☷ SFTP Configuration</button></div><div class="settings-popover-column"><h3>General Settings</h3><button data-setting-menu="account">♙ My Account</button><button data-setting-menu="users">♙ User / Role Management</button><button data-setting-menu="password">▤ Password Enforcement Policy</button><button data-setting-menu="subscription">▣ Manage Subscription</button><button data-setting-menu="sso">♙ SSO Settings</button><button data-setting-menu="ip">▤ IP Whitelisting</button><button data-setting-menu="release">☷ Release Notes</button></div></div>';
       html = html.replace('</header>', '</header>' + settingsMenu);
@@ -65,7 +65,7 @@ document.addEventListener('click',ev=>{const menu=document.getElementById('setti
 `;
       const bodyEnd = html.lastIndexOf('</body>');
       if (bodyEnd < 0) throw new Error('CR-PROT-005 body anchor not found');
-      html = html.slice(0, bodyEnd) + '<script>' + crJs + '</script>' + html.slice(bodyEnd);
+      html = html.slice(0, bodyEnd) + '<scr' + 'ipt>' + crJs + '</scr' + 'ipt>' + html.slice(bodyEnd);
 
       document.open();
       document.write(html);
