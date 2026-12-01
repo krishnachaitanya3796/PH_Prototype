@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Rebuild the recovered Covorro prototype HTML from the checked-in gzip bundle."""
+"""Rebuild the repaired Covorro prototype HTML from its checked-in gzip bundle."""
 from pathlib import Path
 import base64, gzip, hashlib
 
 root = Path(__file__).resolve().parent
-parts = [root / "source" / f"app.bin.b64.part{i}" for i in (1, 2, 3)]
+parts = [root / "source" / f"fixed-app.bin.b64.part{i}" for i in (1, 2, 3, 4)]
 encoded = "".join(p.read_text(encoding="ascii").strip() for p in parts)
 compressed = base64.b64decode(encoded, validate=True)
 html = gzip.decompress(compressed)
+expected = "117b3d9c09c86d14b3ad38e1c263660632781c33c0b313e93c2d8d3705c7e237"
+actual = hashlib.sha256(html).hexdigest()
+if actual != expected:
+    raise SystemExit(f"Source integrity check failed: {actual}")
 out = root / "index.html"
 out.write_bytes(html)
 print(f"Created {out} ({len(html)} bytes)")
-print("SHA-256:", hashlib.sha256(html).hexdigest())
+print("SHA-256:", actual)
