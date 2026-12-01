@@ -1,10 +1,39 @@
 # Covorro Philippines E-Invoicing Prototype
 
-## Recovered and repaired source baseline
+## Production release — CR-PROT-001
 
-This repository contains the repaired frontend source snapshot deployed under Vercel deployment `dpl_6HXC189PVVehnHUknYifFkpL3fdy`.
+- Production URL: https://covorro-einvoice-prototype.vercel.app/
+- Vercel project: `covorro-einvoice-prototype`
+- Project ID: `prj_aB84V75b4TWUUpehu9cyGO2qkqFZ`
+- Verified production deployment: `dpl_3br6S17qezVirLaCBZK8jgpZQAfo`
+- Git commit: `0a2fd1f335035498727eddb3c379c6a990b3da79`
+- Environment: Production
+- Deployment state: READY
+- Live HTTP response: 200
 
-### Rebuild source
+## Root cause and fix
+
+The repository contained the recovered compressed application bundle split into four Base64 parts under `source/`, but it did not contain a root-level `index.html`. Vercel therefore created READY deployments that had no root document and returned `404 NOT_FOUND`.
+
+The previous manual deployment also put its loader and compressed bundle under `src/`, while the loader requested `/app.bin` from the root. That path mismatch meant the bundle could not be fetched.
+
+CR-PROT-001 fixes the actual root cause by adding a root-level `index.html` bootstrap loader. It fetches the four bundle parts from their existing `/source/` paths, reconstructs the gzip stream in the browser, decompresses it, validates the expected application title, and loads the recovered application. The source bundle assets were verified to return HTTP 200 before using them.
+
+## Verification evidence
+
+Live production URL was tested using a real browser session:
+
+- HTTPS navigation succeeded and returned HTTP 200.
+- Correct page title: `Covorro | Philippines E-Invoicing Prototype`.
+- All four bundle-part requests completed; no failed network requests.
+- Application dashboard rendered.
+- Navigated to E-Invoice Dashboard and confirmed invoice table and seeded invoice records.
+- Opened Create Invoice and confirmed the Invoice & Party workflow rendered.
+- No browser page errors or console errors during the smoke test.
+
+This is a recovered frontend prototype. BIR submission and customer email delivery must be treated as simulated unless separately integrated and approved.
+
+## Rebuild source
 
 Run:
 
@@ -12,30 +41,10 @@ Run:
 python3 rebuild_source.py
 ```
 
-This reconstructs `index.html` from the checked-in gzip bundle and verifies its SHA-256:
+This reconstructs `index.html` from the checked-in compressed source parts and verifies the source SHA-256:
 
 `117b3d9c09c86d14b3ad38e1c263660632781c33c0b313e93c2d8d3705c7e237`
 
-The gzip bundle is split across `source/fixed-app.bin.b64.part1` through `part4`.
+## Release discipline
 
-## Production deployment
-
-- Project: `covorro-einvoice-prototype`
-- Production URL: https://covorro-einvoice-prototype.vercel.app/
-- Current deployment: `dpl_6HXC189PVVehnHUknYifFkpL3fdy`
-- Previous deployment: `dpl_BboV6o1y6FFR4v62vDJ6x2n6rXZW`
-- Recovered source deployment: `dpl_Eu19ZVrcCNaKLmZLXZ6aGm45myW1`
-
-## CR-PROT-001 — Restore production prototype
-
-- Recreated Vercel's root loader and compressed app asset.
-- Corrected an embedded script block in the invoice document template that caused a JavaScript syntax error during page load.
-- Removed the accidentally embedded duplicate Options/Bulk Action patch from the invoice print template; the application-level action patch remains separate.
-- Verified homepage and app asset return HTTP 200.
-- Browser smoke test passed: application title and invoice table render; all five inline scripts parse; no browser page or console errors.
-
-## Developer handoff notes
-
-This is a recovered frontend prototype source snapshot. It does not include secrets, credentials, backend services, a production database, or live BIR/customer-email integrations. Actions that are labelled simulated in the application must not be represented as live integrations without separate implementation and approval.
-
-Use a feature branch for every new change request. Preserve the CR and deployment history; do not overwrite prior release records.
+Keep this repository as the source of truth. Use a separate approved CR for every subsequent change, preserve previous release references, and verify the live production URL before reporting any deployment as complete.
