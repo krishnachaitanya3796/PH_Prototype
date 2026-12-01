@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Covorro | Philippines E-Invoicing Prototype</title>
+  <style>
+    html,body{margin:0;min-height:100%;font-family:Arial,sans-serif}
+    #boot{padding:28px;color:#334155;font-size:14px}
+  </style>
+</head>
+<body>
+  <div id="boot">Loading Covorro Philippines E-Invoicing…</div>
+  <script>
+  (async function () {
+    const status = document.getElementById('boot');
+    try {
+      const paths = [
+        '/source/fixed-app.bin.b64.part1',
+        '/source/fixed-app.bin.b64.part2',
+        '/source/fixed-app.bin.b64.part3',
+        '/source/fixed-app.bin.b64.part4'
+      ];
+      const responses = await Promise.all(paths.map(async path => {
+        const response = await fetch(path, { cache: 'no-store' });
+        if (!response.ok) throw new Error(path + ' returned HTTP ' + response.status);
+        return response.text();
+      }));
+      const encoded = responses.join('').replace(/\\s/g, '');
+      const binary = atob(encoded);
+      const compressed = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) compressed[i] = binary.charCodeAt(i);
+      if (!('DecompressionStream' in window)) throw new Error('This browser does not support gzip decompression');
+      const html = await new Response(
+        new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))
+      ).text();
+      if (!html.includes('Covorro | Philippines E-Invoicing Prototype')) {
+        throw new Error('The downloaded application bundle failed its content check');
+      }
+      document.open();
+      document.write(html);
+      document.close();
+    } catch (error) {
+      console.error('Covorro application bootstrap failed:', error);
+      status.textContent = 'Unable to load the Covorro application: ' + error.message + '. Please refresh or contact support.';
+    }
+  })();
+  </script>
+</body>
+</html>
