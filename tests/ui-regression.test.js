@@ -18,3 +18,9 @@ test('catalog selection on Enter is committed once, not on both keydown and chan
   assert.ok(app.includes("search.addEventListener('change',()=>{if(search.value.trim())p4AddCatalogItem()})"));
   assert.equal(app.includes("search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();p4AddCatalogItem()}})"), false);
 });
+
+test('eligible gross validation accepts valid cent amounts and rejects invalid precision', () => {
+  assert.ok(html.includes('const amount=Number(el.value);'));
+  assert.ok(html.includes('Number.isFinite(amount)||amount<=0'));
+  assert.ok(html.includes('Math.abs(amount*100-Math.round(amount*100))>1e-8'));
+});

@@ -155,7 +155,8 @@ document.addEventListener('click',ev=>{const menu=document.getElementById('setti
     } else {el.type=key==='eligibleGross'?'number':'text';if(key==='eligibleGross'){el.min='0';el.step='0.01';}el.placeholder=label;}
     el.value=value==null?'':String(value);
     el.addEventListener('change',function(){
-      if(key==='eligibleGross'&&el.value!==''&&!/^\d+(\.\d{1,2})?$/.test(el.value)){el.setCustomValidity('Enter a valid amount with up to 2 decimal places');el.reportValidity();return;}
+      const amount=Number(el.value);
+      if(key==='eligibleGross'&&el.value!==''&&(!Number.isFinite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>1e-8)){el.setCustomValidity('Enter a positive amount with up to 2 decimal places');el.reportValidity();return;}
       if(key==='eligibleGross')el.setCustomValidity('');
       if(key==='category'||key==='beneficiaryName'||key==='beneficiaryIdNumber'||key==='beneficiaryIdType'||key==='eligibleGross')item.allocations[index][key]=el.value;
       else item[key]=el.value;
