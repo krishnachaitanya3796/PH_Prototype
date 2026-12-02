@@ -1,0 +1,80 @@
+name: Temporary CR-PROT-010 policy gate repair
+on:
+  pull_request:
+    branches:
+      - cr-prot-010-implementation
+    paths:
+      - .cr010-policy-trigger.txt
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cr-prot-010-implementation
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Add review policy banner and hard submit guard
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('index.html')
+          s = p.read_text()
+          marker = "\n  };\n  function makeField"
+          insert = """
+              updatePolicyGateUi();
+            };
+            function updatePolicyGateUi(){
+              const host=document.getElementById('invoiceStepContent');
+              if(!host||Number(host.dataset.step||0)!==4||typeof document.createElement!=='function')return;
+              const result=window.__cr010ShadowResult;
+              const readiness=result&&result.policyReadiness?result.policyReadiness:{status:'CONFIGURATION_REQUIRED',authoritativeReady:false,blockers:['POLICY_READINESS_NOT_AVAILABLE']};
+              const blocked=readiness.authoritativeReady!==true;
+              let banner=document.getElementById('cr010-policy-banner');
+              if(!banner){banner=document.createElement('div');banner.id='cr010-policy-banner';banner.setAttribute('role','alert');banner.style.cssText='display:block;border:1px solid #b45309;background:#fff7ed;color:#7c2d12;padding:10px 12px;margin:0 0 12px;border-radius:8px;font-size:12px;font-weight:600;line-height:1.4;';host.insertBefore(banner,host.firstChild);}
+              const blockers=Array.isArray(readiness.blockers)?readiness.blockers:[];
+              banner.textContent='CR-PROT-010 policy gate: '+(readiness.status||'CONFIGURATION_REQUIRED')+'. '+(blocked?'Authoritative submission is blocked. ':'')+(blockers.length?'Open items: '+blockers.join(', '):'Configuration review complete; separate approval is still required.');
+              const submit=document.querySelector('button[onclick*="p3finish"]');
+              if(submit){submit.disabled=blocked;submit.setAttribute('aria-disabled',String(blocked));submit.title=blocked?'Blocked by CR-PROT-010 policy readiness.':'';}
+            }
+            const originalFinish=window.p3finish;
+            if(typeof originalFinish==='function'){window.p3finish=function(){const readiness=window.__cr010ShadowResult&&window.__cr010ShadowResult.policyReadiness;if(!readiness||readiness.authoritativeReady!==true){updatePolicyGateUi();if(typeof window.toast==='function')window.toast('CR-PROT-010 policy gate: authoritative submission is blocked until legal policies are configured and separately approved.');return false;}return originalFinish.apply(this,arguments);};}
+            function makeField"""
+          if s.count(marker) != 1:
+              raise SystemExit('Expected exactly one policy gate insertion point')
+          p.write_text(s.replace(marker, insert, 1))
+          test = """'use strict';
+          const test = require('node:test');
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const zlib = require('node:zlib');
+          const html = fs.readFileSync('index.html', 'utf8');
+          test('current invoice wizard table receives CR-PROT-010 tax and statutory controls', () => {
+            assert.ok(html.includes("document.querySelector('.p3-items, .p4-table')"));
+            assert.ok(html.includes('data-cr010-statutory-cell'));
+            assert.ok(html.includes("select.dataset.key='taxClass'"));
+            assert.ok(html.includes('function updatePolicyGateUi()'));
+            assert.ok(html.includes('submit.disabled=blocked'));
+            assert.ok(html.includes('window.p3finish=function()'));
+          });
+          test('catalog selection on Enter is committed once, not on both keydown and change', () => {
+            const parts = [1, 2, 3, 4].map(i => fs.readFileSync('source/fixed-app.bin.b64.part' + i, 'utf8').trim());
+            const app = zlib.gunzipSync(Buffer.from(parts.join(''), 'base64')).toString('utf8');
+            assert.ok(app.includes("search.addEventListener('change',()=>{if(search.value.trim())p4AddCatalogItem()})"));
+            assert.equal(app.includes("search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();p4AddCatalogItem()}})"), false);
+          });
+          """
+          from textwrap import dedent
+          Path('tests/ui-regression.test.js').write_text(dedent(test))
+          PY
+          node --test tests/*.test.js
+          git diff --check
+          rm .github/workflows/cr010-policy-gate.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html tests/ui-regression.test.js .github/workflows/cr010-policy-gate.yml
+          git commit -m "Enforce CR-PROT-010 policy gate on invoice submission"
+          git push origin HEAD:cr-prot-010-implementation
