@@ -146,6 +146,8 @@ document.addEventListener('click',ev=>{const menu=document.getElementById('setti
   }
   const originalFinish=window.p3finish;
   if(typeof originalFinish==='function'){window.p3finish=function(){const readiness=window.__cr010ShadowResult&&window.__cr010ShadowResult.policyReadiness;if(!readiness||readiness.authoritativeReady!==true){updatePolicyGateUi();if(typeof window.toast==='function')window.toast('CR-PROT-010 policy gate: authoritative submission is blocked until legal policies are configured and separately approved.');return false;}return originalFinish.apply(this,arguments);};}
+  const originalSubmitConfirm=window.p4SubmitConfirm;
+  if(typeof originalSubmitConfirm==='function'){window.p4SubmitConfirm=function(){const readiness=window.__cr010ShadowResult&&window.__cr010ShadowResult.policyReadiness;if(!readiness||readiness.authoritativeReady!==true){updatePolicyGateUi();if(typeof window.toast==='function')window.toast('CR-PROT-010 policy gate: authoritative submission is blocked until legal policies are configured and separately approved.');return false;}return originalSubmitConfirm.apply(this,arguments);};}
   function makeField(parent,label,tag,value,options,item,index,key){
     const wrap=document.createElement('label');wrap.style.cssText='display:inline-flex;flex-direction:column;gap:2px;min-width:105px;font-size:11px;margin:3px 5px 3px 0;';
     const caption=document.createElement('span');caption.textContent=label;wrap.appendChild(caption);

@@ -24,3 +24,9 @@ test('eligible gross validation accepts valid cent amounts and rejects invalid p
   assert.ok(html.includes('Number.isFinite(amount)||amount<=0'));
   assert.ok(html.includes('Math.abs(amount*100-Math.round(amount*100))>1e-8'));
 });
+
+test('review submit confirmation path is guarded by CR-PROT-010 policy readiness', () => {
+  assert.ok(html.includes('const originalSubmitConfirm=window.p4SubmitConfirm;'));
+  assert.ok(html.includes('window.p4SubmitConfirm=function(){'));
+  assert.ok(html.includes('readiness.authoritativeReady!==true'));
+});

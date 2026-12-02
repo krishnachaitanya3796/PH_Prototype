@@ -1,1 +1,0 @@
-One-time trigger for the CR-PROT-010 review submit policy guard repair.
