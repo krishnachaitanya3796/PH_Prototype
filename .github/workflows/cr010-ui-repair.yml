@@ -1,0 +1,88 @@
+name: Temporary CR-PROT-010 UI repair
+on:
+  push:
+    branches:
+      - cr-prot-010-implementation
+    paths:
+      - .github/workflows/cr010-ui-repair.yml
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cr-prot-010-implementation
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply verified UI fixes and regression tests
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import base64, gzip, hashlib, math, re
+          root = Path('.')
+          parts = [root / 'source' / f'fixed-app.bin.b64.part{i}' for i in (1, 2, 3, 4)]
+          encoded = ''.join(p.read_text(encoding='ascii').strip() for p in parts)
+          original = gzip.decompress(base64.b64decode(encoded, validate=True))
+          old = b"search.addEventListener('change',()=>{if(search.value.trim())p4AddCatalogItem()});search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();p4AddCatalogItem()}})"
+          new = b"search.addEventListener('change',()=>{if(search.value.trim())p4AddCatalogItem()})"
+          if original.count(old) != 1:
+              raise SystemExit('Expected exactly one duplicate Enter/change handler')
+          fixed = original.replace(old, new, 1)
+          digest = hashlib.sha256(fixed).hexdigest()
+          payload = base64.b64encode(gzip.compress(fixed, compresslevel=9, mtime=0)).decode('ascii')
+          chunk = math.ceil(len(payload) / 4)
+          for i in range(4):
+              (root / 'source' / f'fixed-app.bin.b64.part{i+1}').write_text(payload[i*chunk:(i+1)*chunk], encoding='ascii')
+          rebuild = root / 'rebuild_source.py'
+          script = rebuild.read_text()
+          script, count = re.subn(r'expected = "[0-9a-f]{64}"', f'expected = "{digest}"', script, count=1)
+          if count != 1:
+              raise SystemExit('Could not update source integrity hash')
+          rebuild.write_text(script)
+          bootstrap = root / 'index.html'
+          html = bootstrap.read_text()
+          old_selector = "const table=document.querySelector('.p3-items');"
+          new_selector = "const table=document.querySelector('.p3-items, .p4-table');"
+          if html.count(old_selector) != 1:
+              raise SystemExit('Expected one CR-PROT-010 table selector')
+          bootstrap.write_text(html.replace(old_selector, new_selector, 1))
+          test = r'''\
+          'use strict';
+          const test = require('node:test');
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const zlib = require('node:zlib');
+          const html = fs.readFileSync('index.html', 'utf8');
+          test('current invoice wizard table receives CR-PROT-010 tax and statutory controls', () => {
+            assert.ok(html.includes("document.querySelector('.p3-items, .p4-table')"));
+            assert.ok(html.includes('data-cr010-statutory-cell'));
+            assert.ok(html.includes("select.dataset.key='taxClass'"));
+          });
+          test('catalog selection on Enter is committed once, not on both keydown and change', () => {
+            const parts = [1, 2, 3, 4].map(i => fs.readFileSync('source/fixed-app.bin.b64.part' + i, 'utf8').trim());
+            const app = zlib.gunzipSync(Buffer.from(parts.join(''), 'base64')).toString('utf8');
+            assert.ok(app.includes("search.addEventListener('change',()=>{if(search.value.trim())p4AddCatalogItem()})"));
+            assert.equal(app.includes("search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();p4AddCatalogItem()}})"), false);
+          });
+          '''
+          lines = [line[10:] if line.startswith('          ') else line for line in test.splitlines()]
+          (root / 'tests' / 'ui-regression.test.js').write_text('\n'.join(lines) + '\n')
+          rebuilt = gzip.decompress(base64.b64decode(''.join(p.read_text().strip() for p in parts), validate=True))
+          if rebuilt != fixed:
+              raise SystemExit('Repacked bundle integrity check failed')
+          print('Patched bundle SHA-256:', digest)
+          PY
+          node --test tests/*.test.js
+          git diff --check
+          rm .github/workflows/cr010-ui-repair.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html rebuild_source.py source/fixed-app.bin.b64.part1 source/fixed-app.bin.b64.part2 source/fixed-app.bin.b64.part3 source/fixed-app.bin.b64.part4 tests/ui-regression.test.js .github/workflows/cr010-ui-repair.yml
+          git commit -m "Fix CR-PROT-010 invoice workflow UI regressions"
+          git push origin HEAD:cr-prot-010-implementation
