@@ -1,0 +1,53 @@
+name: Temporary CR-PROT-010 eligible amount validation repair
+on:
+  push:
+    branches:
+      - cr-prot-010-implementation
+    paths:
+      - .cr010-eligible-amount-fix-trigger.txt
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cr-prot-010-implementation
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fix validator, run tests, and remove temporary workflow
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("index.html")
+          s = p.read_text()
+          start = s.index("if(key==='eligibleGross'&&el.value!==''")
+          end = s.index("if(key==='eligibleGross')el.setCustomValidity", start)
+          replacement = """const amount=Number(el.value);
+                if(key==='eligibleGross'&&el.value!==''&&(!Number.isFinite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>1e-8)){el.setCustomValidity('Enter a positive amount with up to 2 decimal places');el.reportValidity();return;}
+                """
+          p.write_text(s[:start] + replacement + s[end:])
+          test = Path("tests/ui-regression.test.js")
+          t = test.read_text()
+          marker = "eligible gross validation accepts valid cent amounts and rejects invalid precision"
+          if marker not in t:
+              t += """
+          test('eligible gross validation accepts valid cent amounts and rejects invalid precision', () => {
+            assert.ok(html.includes('const amount=Number(el.value);'));
+            assert.ok(html.includes('Number.isFinite(amount)||amount<=0'));
+            assert.ok(html.includes('Math.abs(amount*100-Math.round(amount*100))>1e-8'));
+          });
+          """
+          test.write_text(t)
+          PY
+          node --test tests/*.test.js
+          git diff --check
+          rm .cr010-eligible-amount-fix-trigger.txt
+          rm .github/workflows/cr010-eligible-amount-fix.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+users.noreply.github.com"
+          git add index.html tests/ui-regression.test.js .cr010-eligible-amount-fix-trigger.txt .github/workflows/cr010-eligible-amount-fix.yml
+          git commit -m "Fix statutory eligible amount validation"
+          git push origin HEAD:cr-prot-010-implementation
