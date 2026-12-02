@@ -129,7 +129,23 @@ document.addEventListener('click',ev=>{const menu=document.getElementById('setti
         status.textContent='Calculation engine shadow (not used for invoice totals): VATable base ₱ '+b.vatableSales+' · VAT ₱ '+b.vatAmount+' · Zero-rated ₱ '+b.zeroRatedSales+' · VAT-exempt ₱ '+b.vatExemptSales+' · VAT removed ₱ '+b.vatExemptedTotal+' · SC ₱ '+(d.SC||'0.00')+' · PWD ₱ '+(d.PWD||'0.00')+' · Other taxable revenue ₱ '+window.__cr010ShadowResult.otherTaxableGross+' · Non-taxable charges ₱ '+window.__cr010ShadowResult.nonTaxableCharges+' · Withholding ₱ '+window.__cr010ShadowResult.withholdingTotal+' · Gross due ₱ '+window.__cr010ShadowResult.grossAmountDue+' · Net due ₱ '+window.__cr010ShadowResult.totalAmountDue+'. Policy gate: '+readiness.status+'; authoritative use blocked. '+(readiness.blockers.length?'Open items: '+readiness.blockers.join(', '):'Configuration review complete; separate approval still required.');
       } else status.textContent='Calculation engine shadow unavailable: '+(window.__cr010ShadowError||'Unknown calculation error');
     }
+    updatePolicyGateUi();
   };
+  function updatePolicyGateUi(){
+    const host=document.getElementById('invoiceStepContent');
+    if(!host||Number(host.dataset.step||0)!==4||typeof document.createElement!=='function')return;
+    const result=window.__cr010ShadowResult;
+    const readiness=result&&result.policyReadiness?result.policyReadiness:{status:'CONFIGURATION_REQUIRED',authoritativeReady:false,blockers:['POLICY_READINESS_NOT_AVAILABLE']};
+    const blocked=readiness.authoritativeReady!==true;
+    let banner=document.getElementById('cr010-policy-banner');
+    if(!banner){banner=document.createElement('div');banner.id='cr010-policy-banner';banner.setAttribute('role','alert');banner.style.cssText='display:block;border:1px solid #b45309;background:#fff7ed;color:#7c2d12;padding:10px 12px;margin:0 0 12px;border-radius:8px;font-size:12px;font-weight:600;line-height:1.4;';host.insertBefore(banner,host.firstChild);}
+    const blockers=Array.isArray(readiness.blockers)?readiness.blockers:[];
+    banner.textContent='CR-PROT-010 policy gate: '+(readiness.status||'CONFIGURATION_REQUIRED')+'. '+(blocked?'Authoritative submission is blocked. ':'')+(blockers.length?'Open items: '+blockers.join(', '):'Configuration review complete; separate approval is still required.');
+    const submit=document.querySelector('button[onclick*="p3finish"]');
+    if(submit){submit.disabled=blocked;submit.setAttribute('aria-disabled',String(blocked));submit.title=blocked?'Blocked by CR-PROT-010 policy readiness.':'';}
+  }
+  const originalFinish=window.p3finish;
+  if(typeof originalFinish==='function'){window.p3finish=function(){const readiness=window.__cr010ShadowResult&&window.__cr010ShadowResult.policyReadiness;if(!readiness||readiness.authoritativeReady!==true){updatePolicyGateUi();if(typeof window.toast==='function')window.toast('CR-PROT-010 policy gate: authoritative submission is blocked until legal policies are configured and separately approved.');return false;}return originalFinish.apply(this,arguments);};}
   function makeField(parent,label,tag,value,options,item,index,key){
     const wrap=document.createElement('label');wrap.style.cssText='display:inline-flex;flex-direction:column;gap:2px;min-width:105px;font-size:11px;margin:3px 5px 3px 0;';
     const caption=document.createElement('span');caption.textContent=label;wrap.appendChild(caption);

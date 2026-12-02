@@ -8,6 +8,9 @@ test('current invoice wizard table receives CR-PROT-010 tax and statutory contro
   assert.ok(html.includes("document.querySelector('.p3-items, .p4-table')"));
   assert.ok(html.includes('data-cr010-statutory-cell'));
   assert.ok(html.includes("select.dataset.key='taxClass'"));
+  assert.ok(html.includes('function updatePolicyGateUi()'));
+  assert.ok(html.includes('submit.disabled=blocked'));
+  assert.ok(html.includes('window.p3finish=function()'));
 });
 test('catalog selection on Enter is committed once, not on both keydown and change', () => {
   const parts = [1, 2, 3, 4].map(i => fs.readFileSync('source/fixed-app.bin.b64.part' + i, 'utf8').trim());
