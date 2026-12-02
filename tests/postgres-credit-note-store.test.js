@@ -1,0 +1,7 @@
+const assert=require('node:assert/strict');
+const {createPostgresCreditNoteStore}=require('../src/postgres-credit-note-store');
+function mockPool({selectRows=[],failCode=null}={}){const calls=[];let released=0;return {calls,get released(){return released;},async connect(){return {async query(sql,args=[]){calls.push({sql:sql.replace(/\s+/g,' ').trim(),args});if(sql.startsWith('SELECT ledger_record'))return {rows:selectRows};if(sql.startsWith('INSERT INTO cr010_credit_note_issuance'))return {rows:[{request_hash:args[2]}]};if(failCode&&sql==='COMMIT'){const e=new Error('database serialization failure');e.code=failCode;throw e;}return {rows:[]};},release(){released++;}};}};}
+(async()=>{
+ const pool=mockPool({selectRows:[{ledger_record:{invoiceId:'INV-PG-1',creditNotes:[]},version:'1'}]});const store=createPostgresCreditNoteStore(pool);
+ const result=await store.transaction('INV-PG-1',async tx=>{const row=await tx.get();assert.equal(row.invoiceId,'INV-PG-1');row.creditNotes.push({creditNoteId:'CN-PG-1',requestedAmount:'10.00',recalculationInput:{lines:[]}});await tx.put(row);return 'committed';});
+ assert.equal(result,'committed');assert.equal(pool.released,1);assert.equal(pool.calls[0].sql,'BEGIN ISOLATION LEVEL SERIALIZABLE');assert.match(pool.calls[1].sql,/FOR UPDATE/);assert.equal(pool.calls.at(-1).sql,'COMMIT');assert.equal(pool.calls.filter(c=>c.sql.startsWith('INSERT INTO cr010_credit_note_issuance')).length,1);assert.match(pool.calls.find(c=>c.sql.startsWith('INSERT INTO c¶»§q«^

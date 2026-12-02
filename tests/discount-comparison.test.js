@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict');
+const E=require('../src/calculation-engine');
+const compare=E.comparePromotionAndStatutoryDiscount;
+let r=compare('10.00','20.00'); assert.equal(r.appliedDiscount,'20.00'); assert.equal(r.selected,'STATUTORY'); assert.equal(r.avoidedDoubleDeduction,'10.00');
+r=compare('25.00','20.00'); assert.equal(r.appliedDiscount,'25.00'); assert.equal(r.selected,'PROMOTION');
+r=compare('20.00','20.00'); assert.equal(r.appliedDiscount,'20.00'); assert.equal(r.selected,'TIE');
+r=compare('10.00','20.00','PROMOTION_ONLY'); assert.equal(r.appliedDiscount,'10.00');
+r=compare('10.00','20.00','STATUTORY_ONLY'); assert.equal(r.appliedDiscount,'20.00');
+r=compare('0.00','0.00'); assert.equal(r.appliedDiscount,'0.00'); assert.equal(r.selected,'NONE');
+assert.throws(()=>compare('-1.00','2.00'),/non-negative/);
+assert.throws(()=>compare('1.00','2.00','UNCONFIRMED'),/unverified/);
+const readiness=E.assessPolicyReadiness({}, {lines:[{discountComparison:{promotionAmount:'10.00'}}]});
+assert(readiness.blockers.includes('PROMOTION_STATUTORY_COMPARISON_POLICY_UNVERIFIED'));
+const configured=E.assessPolicyReadiness({policyControls:{promotionStatutoryComparison:{legalVerified:true,rule:'HIGHER_OF'}}},{lines:[{discountComparison:{promotionAmount:'10.00'}}]});
+assert(!configured.blockers.includes('PROMOTION_STATUTORY_COMPARISON_POLICY_UNVERIFIED'));
+console.log('PASS: 10 promotion/statutory comparison and policy-gate assertions');

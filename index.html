@@ -33,78 +33,24 @@
       for (let i = 0; i < binary.length; i++) compressed[i] = binary.charCodeAt(i);
       if (!('DecompressionStream' in window)) throw new Error('This browser does not support gzip decompression');
       let html = await new Response(
-        new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))
-      ).text();
-      if (!html.includes('Covorro | Philippines E-Invoicing Prototype')) {
-        throw new Error('The downloaded application bundle failed its content check');
-      }
-
-      // CR-PROT-007: the Review & Submit button is created dynamically by the invoice wizard.
-      // Change only its visible label; preserve the existing click handler and submission behaviour.
-      const submitLabelAnchor = "next.textContent=n===4?'Submit to BIR':'Continue'";
-      if (!html.includes(submitLabelAnchor)) {
-        throw new Error('CR-PROT-009 could not find the Review & Submit button label source');
-      }
-      html = html.replace(submitLabelAnchor, "next.textContent=n===4?'Submit':'Continue'");
-      if (html.includes(submitLabelAnchor)) {
-        throw new Error('CR-PROT-009 failed to update the Review & Submit button label');
-      }
-
-      // CR-PROT-005: isolated UI transformation of the recovered prototype HTML.
-      const headerStart = html.indexOf('<div class="profile">');
-      const headerEnd = html.indexOf('</div></header>', headerStart) + '</div></header>'.length;
-      if (headerStart < 0 || headerEnd <= headerStart) throw new Error('CR-PROT-005 header anchor not found');
-      const headerReplacement = `<div class="profile"><button id="settingsTrigger" class="settings-trigger" aria-label="Settings" aria-expanded="false" onclick="toggleSettingsMenu(event)">âš™</button><button class="avatar" onclick="toggleUserMenu()" aria-label="User menu">SK <span class="avatar-caret">âŒ„</span></button><div id="userMenu" class="user-menu hidden"><b>Sandeep Kumar</b><small>Member Since : 15-11-2026</small><button onclick="showPage('login')">Sign Out</button></div></div></header>`;
-      html = html.slice(0, headerStart) + headerReplacement + html.slice(headerEnd);
-      const settingsMenu = '<div id="settingsMenu" class="settings-popover hidden" role="menu"><div class="settings-popover-column"><h3>E-Invoice</h3><button data-setting-menu="tax">â–¤ Tax Classification &amp; VAT</button><button data-setting-menu="bir">â–¤ BIR EIS Credentials</button><button data-setting-menu="permit">â–¤ Permit to Issue</button><button data-setting-menu="documents">â–¤ Registration documents</button><button data-setting-menu="audit">â–¤ Audit Trail</button><button data-setting-menu="mfa">â™™ Multi-Factor Authentication</button><button data-setting-menu="webhook">â˜· Webhook Settings</button><button data-setting-menu="validations">â˜· Custom Validations</button><button data-setting-menu="sftp">â˜· SFTP Configuration</button></div><div class="settings-popover-column"><h3>General Settings</h3><button data-setting-menu="account">â™™ My Account</button><button data-setting-menu="users">â™™ User / Role Management</button><button data-setting-menu="password">â–¤ Password Enforcement Policy</button><button data-setting-menu="subscription">â–£ Manage Subscription</button><button data-setting-menu="sso">â™™ SSO Settings</button><button data-setting-menu="ip">â–¤ IP Whitelisting</button><button data-setting-menu="release">â˜· Release Notes</button></div></div>';
-      html = html.replace('</header>', '</header>' + settingsMenu);
-      const oldDashboardHead = '<section id="invoices" class="page hidden"><div class="pagehead"><h1>E-Invoice Dashboard</h1><span class="subtle">November 2026</span></div>';
-      const newDashboardHead = '<section id="invoices" class="page hidden"><div class="pagehead dashboard-pagehead"><h1>E-Invoice Dashboard</h1><div class="business-profile-inline"><strong>Pacific Horizon Business Solutions Inc.</strong><span>TIN - 284671935</span><a href="#" onclick="event.preventDefault();showPage(\'settings\');renderSetting(\'account\')">View Profile</a></div></div><div class="dashboard-period subtle">November 2026</div>';
-      if (!html.includes(oldDashboardHead)) throw new Error('CR-PROT-005 dashboard heading anchor not found');
-      html = html.replace(oldDashboardHead, newDashboardHead);
-      html = html.replace('<button data-setting="subscription">Manage Subscription</button><div class="group">E-Invoice</div>', '<button data-setting="subscription">Manage Subscription</button><button data-setting="release">Release Notes</button><div class="group">E-Invoice</div>');
-      html = html.replace('<button data-setting="sftp">SFTP Configuration</button><div class="group">Other</div><button data-setting="release">Release Notes</button>', '<button data-setting="sftp">SFTP Configuration</button>');
-      const sidebarAnchor = '<button data-setting="bir">BIR EIS Credentials</button><button data-setting="permit">Permit to Issue</button>';
-      const sidebarReplacement = '<button data-setting="bir">BIR EIS Credentials</button><button data-setting="submission">Submission Settings</button><button data-setting="permit">Permit to Issue</button>';
-      if (!html.includes(sidebarAnchor)) throw new Error('CR-PROT-008 settings sidebar anchor not found');
-      html = html.replace(sidebarAnchor, sidebarReplacement);
-      const settingViewAnchor = 'release:`<div class="settings-card"><h2>Release Notes</h2>';
-      const submissionView = 'submission:`<div class="settings-card cr-submission-card"><div class="cr-submission-heading"><div><h2>Submission Settings</h2><p class="subtle">What Submit does once an invoice has passed validation and received its number.</p></div><span class="cr-platform-default">Platform default</span></div><div class="cr-submission-option"><div><strong>Send to the customer and submit to BIR automatically</strong><p>After Submit, the invoice is checked, gets its invoice number, is e-mailed to the buyer and is submitted to BIR, with no further step. When turned off, new invoices are sent and submitted from the E-Invoice List (Send to Customer, Submit to BIR).</p></div><label class="cr-switch"><input id="crAutoSend" type="checkbox" disabled><span></span></label></div><div class="cr-submission-option"><div><strong>Retry the BIR submission automatically</strong><p>When BIR cannot be reached, the invoice stays Pending BIR Submission with its number and is submitted again automatically until BIR receives it. The invoice is never created or numbered twice.</p></div><label class="cr-switch"><input id="crAutoRetry" type="checkbox" disabled><span></span></label></div><div class="cr-submission-footer"><span id="crSubmissionSaved" class="pill green">âœ“ Saved</span><div><button id="crSubmissionCancel" class="btn hidden" type="button">Cancel</button> <button id="crSubmissionEdit" class="btn" type="button">âœ Edit</button><button id="crSubmissionSave" class="btn primary hidden" type="button">Save</button></div></div><p class="cr-submission-note">Prototype configuration only. These settings do not trigger real customer emails, BIR submissions or automatic retries.</p></div>`,';
-      if (!html.includes(settingViewAnchor)) throw new Error('CR-PROT-008 setting view anchor not found');
-      html = html.replace(settingViewAnchor, submissionView + settingViewAnchor);
-      const menuAnchor = '<button data-setting-menu="bir">â–¤ BIR EIS Credentials</button><button data-setting-menu="permit">â–¤ Permit to Issue</button>';
-      const menuReplacement = '<button data-setting-menu="bir">â–¤ BIR EIS Credentials</button><button data-setting-menu="submission">â˜· Submission Settings</button><button data-setting-menu="permit">â–¤ Permit to Issue</button>';
-      if (!html.includes(menuAnchor)) throw new Error('CR-PROT-008 settings menu anchor not found');
-      html = html.replace(menuAnchor, menuReplacement);
-      const crCss = `
-/* CR-PROT-005 */
-/* CR-PROT-006: remove duplicate business profile and dynamic current-month label */
-#invoices .business-profile-inline{display:none!important}
-.profile .cr-business-profile{display:none!important}
-#invoices .pagehead > .dashboard-period{display:none!important}
-
-.profile{position:relative;gap:12px}.settings-trigger{width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#dcecff;font-size:21px;cursor:pointer;display:grid;place-items:center}.settings-trigger:hover,.settings-trigger[aria-expanded="true"]{background:#1d4d84}.avatar{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-width:42px;cursor:pointer}.avatar-caret{font-size:13px;font-weight:400}.settings-popover{position:fixed;right:76px;top:66px;z-index:50;width:min(540px,calc(100vw - 28px));display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:16px;background:#fff;border:1px solid #e1e7ee;border-radius:15px;box-shadow:0 8px 28px #102c5030;color:#18375f}.settings-popover.hidden{display:none}.settings-popover-column{min-width:0}.settings-popover-column h3{font-size:14px;font-weight:650;background:#f3f5f7;border-radius:20px;padding:11px 14px;margin:0 0 10px;text-align:center}.settings-popover-column button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 8px;border:0;border-radius:7px;background:transparent;color:#334b67;text-align:left;font-size:12px;cursor:pointer}.settings-popover-column button:hover{background:#edf5fc;color:#123d79}.settings-popover-column button{white-space:normal}.dashboard-pagehead{align-items:center}.business-profile-inline{margin-left:auto;display:grid;grid-template-columns:auto auto;column-gap:12px;row-gap:4px;align-items:center;text-align:right;color:#18375f;font-size:13px}.business-profile-inline strong{font-weight:500}.business-profile-inline span{grid-column:1;grid-row:2}.business-profile-inline a{grid-column:2;grid-row:1 / span 2;color:#397ebd;font-size:12px;text-decoration:underline}.dashboard-period{margin:-15px 0 18px;text-align:right;font-size:12px}@media(max-width:700px){.settings-popover{right:10px;top:62px;grid-template-columns:1fr;max-height:75vh;overflow:auto}.business-profile-inline{grid-template-columns:1fr;text-align:left;margin-left:0}.business-profile-inline span,.business-profile-inline a{grid-column:1;grid-row:auto}.dashboard-pagehead{align-items:flex-start;flex-direction:column}}
-`;
-      html = html.replace('</style>', crCss + "/* CR-PROT-008: Submission Settings */\n.cr-submission-card{max-width:920px;padding:22px}\n.cr-submission-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}\n.cr-submission-heading h2{margin:0 0 5px}.cr-submission-heading p{margin:0;max-width:660px}\n.cr-platform-default{white-space:nowrap;background:#eaf4f2;color:#356f69;border-radius:16px;padding:5px 10px;font-size:11px;font-weight:600}\n.cr-submission-option{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:16px 14px;border:1px solid #dce3e9;border-radius:9px;margin-top:10px;background:#fff}\n.cr-submission-option strong{font-size:13px;color:#263b52}.cr-submission-option p{font-size:12px;line-height:1.5;color:#64748b;margin:5px 0 0;max-width:700px}\n.cr-switch{position:relative;display:inline-flex;flex:0 0 38px;width:38px;height:20px}.cr-switch input{position:absolute;opacity:0;width:1px;height:1px}\n.cr-switch span{position:absolute;inset:0;background:#b8c5d1;border-radius:20px;cursor:pointer;transition:.18s}\n.cr-switch span:before{content:\"\";position:absolute;width:14px;height:14px;left:3px;top:3px;background:white;border-radius:50%;transition:.18s;box-shadow:0 1px 3px #0002}\n.cr-switch input:checked+span{background:#83b5dd}.cr-switch input:checked+span:before{transform:translateX(18px)}\n.cr-switch input:disabled+span{cursor:default;opacity:.85}\n.cr-submission-footer{display:flex;align-items:center;justify-content:space-between;margin-top:16px}\n.cr-submission-note{font-size:11px;color:#7b8794;margin:14px 0 0}\n@media(max-width:650px){.cr-submission-heading{flex-direction:column}.cr-submission-option{align-items:flex-start}.cr-submission-footer{gap:12px;flex-wrap:wrap}}\n" + '</style>');
-      const crJs = `
-function toggleSettingsMenu(ev){if(ev)ev.stopPropagation();const menu=document.getElementById('settingsMenu'),trigger=document.getElementById('settingsTrigger');const opening=menu.classList.contains('hidden');menu.classList.toggle('hidden',!opening);trigger.setAttribute('aria-expanded',String(opening));if(opening)document.getElementById('userMenu')?.classList.add('hidden')}
-document.querySelectorAll('[data-setting-menu]').forEach(button=>button.addEventListener('click',()=>{const key=button.dataset.settingMenu;showPage('settings');renderSetting(key);document.getElementById('settingsMenu').classList.add('hidden');document.getElementById('settingsTrigger').setAttribute('aria-expanded','false')}));
-document.addEventListener('click',ev=>{const menu=document.getElementById('settingsMenu'),trigger=document.getElementById('settingsTrigger');if(menu&&!menu.contains(ev.target)&&!trigger.contains(ev.target)){menu.classList.add('hidden');trigger.setAttribute('aria-expanded','false')}const user=document.getElementById('userMenu'),avatar=document.querySelector('.avatar');if(user&&!user.classList.contains('hidden')&&!user.contains(ev.target)&&!avatar.contains(ev.target))user.classList.add('hidden')});
-`;
-      const bodyEnd = html.lastIndexOf('</body>');
-      const cr008Js = "/* CR-PROT-008 local-only settings persistence */\n(function(){\n const KEY='covorro.prototype.submissionSettings.v1', DEFAULTS={autoSendAndSubmit:true,autoRetryBIR:true};\n function read(){try{const raw=localStorage.getItem(KEY);if(!raw)return {...DEFAULTS};const v=JSON.parse(raw);if(!v||typeof v.autoSendAndSubmit!=='boolean'||typeof v.autoRetryBIR!=='boolean')return {...DEFAULTS};return {autoSendAndSubmit:v.autoSendAndSubmit,autoRetryBIR:v.autoRetryBIR};}catch(e){console.warn('Submission settings read failed; defaults applied.',e);return {...DEFAULTS};}}\n function edit(on){['crAutoSend','crAutoRetry'].forEach(id=>{const e=document.getElementById(id);if(e)e.disabled=!on;});document.getElementById('crSubmissionEdit')?.classList.toggle('hidden',on);document.getElementById('crSubmissionSave')?.classList.toggle('hidden',!on);document.getElementById('crSubmissionCancel')?.classList.toggle('hidden',!on);}\n function load(){const v=read(),a=document.getElementById('crAutoSend'),b=document.getElementById('crAutoRetry');if(!a||!b)return;a.checked=v.autoSendAndSubmit;b.checked=v.autoRetryBIR;edit(false);}\n function save(){const a=document.getElementById('crAutoSend'),b=document.getElementById('crAutoRetry');if(!a||!b)return;try{localStorage.setItem(KEY,JSON.stringify({autoSendAndSubmit:a.checked,autoRetryBIR:b.checked}));document.getElementById('crSubmissionSaved').textContent='âœ“ Saved';edit(false);if(typeof toast==='function')toast('Submission Settings saved on this device.');}catch(e){console.error('Submission Settings save failed.',e);if(typeof toast==='function')toast('Unable to save settings in this browser. Check storage permissions and try again.');}}\n document.addEventListener('click',e=>{if(e.target?.id==='crSubmissionEdit')edit(true);if(e.target?.id==='crSubmissionCancel')load();if(e.target?.id==='crSubmissionSave')save();});\n const original=window.renderSetting;if(typeof original==='function')window.renderSetting=function(k){original(k);if(k==='submission')load();};\n})();";
-      html = html.slice(0, html.lastIndexOf('</body>')) + '<scr' + 'ipt>' + cr008Js + '</scr' + 'ipt>' + html.slice(html.lastIndexOf('</body>'));
-      if (bodyEnd < 0) throw new Error('CR-PROT-005 body anchor not found');
-      html = html.slice(0, bodyEnd) + '<scr' + 'ipt>' + crJs + '</scr' + 'ipt>' + html.slice(bodyEnd);
-
-      document.open();
-      document.write(html);
-      document.close();
-    } catch (error) {
-      console.error('Covorro application bootstrap failed:', error);
-      status.textContent = 'Unable to load the Covorro application: ' + error.message + '. Please refresh or contact support.';
-    }
-  })();
-  </script>
-</body>
-</html>
+        new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzi¶»§q«^u…Ñµ½Õ¹Ğ¬œƒ
+Üi•É¼µÉ…Ñ•ƒŠ
+Ä€œ­ˆ¹é•É½I…Ñ•‘M…±•Ì¬œƒ
+ÜYPµ•á•µÁĞƒŠ
+Ä€œ­ˆ¹Ù…Ñá•µÁÑM…±•Ì¬œƒ
+ÜYPÉ•µ½Ù•ƒŠ
+Ä€œ­ˆ¹Ù…Ñá•µÁÑ•‘Q½Ñ…°¬œƒ
+ÜMƒŠ
+Ä€œ¬¡¹MñğœÀ¸ÀÀœ¤¬œƒ
+ÜA]ƒŠ
+Ä€œ¬¡¹A]ñğœÀ¸ÀÀœ¤¬œƒ
+Ü=Ñ¡•ÈÑ…á…‰±”É•Ù•¹Õ”ƒŠ
+Ä€œ­İ¥¹‘½Ü¹}}ÈÀÄÁM¡…‘½İI•ÍÕ±Ğ¹½Ñ¡•ÉQ…á…‰±•É½ÍÌ¬œƒ
+Ü9½¸µÑ…á…‰±”¡…É•ÌƒŠ
+Ä€œ­İ¥¹‘½Ü¹}}ÈÀÄÁM¡…‘½İI•ÍÕ±Ğ¹¹½¹Q…á…‰±•¡…É•Ì¬œƒ
+Ü]¥Ñ¡¡½±‘¥¹œƒŠ
+Ä€œ­İ¥¹‘½Ü¹}}ÈÀÄÁM¡…‘½İI•ÍÕ±Ğ¹İ¥Ñ¡¡½±‘¥¹Q½Ñ…°¬œƒ
+ÜÉ½ÍÌ‘Õ”ƒŠ
+Ä€œ­İ¥¹‘½Ü¹}}ÈÀÄÁM¡…‘½İI•ÍÕ±Ğ¹É½ÍÍµ½Õ¹ÑÕ”¬œƒ
+Ü9•Ğ‘Õ”ƒŠ
+Ä€œ­İ¥¹‘½Ü¹}}ÈÀÄÁM¡…‘½İI•ÍÕ±Ğ¹Ñ½Ñ…±µ½Õ¹ÑÕ”¬œ¸A½±¥ä…Ñ”è€œ­É•…‘¥¹•ÍÌ¹ÍÑ…ÑÕÌ¬œì…ÕÑ¡½É¥Ñ…Ñ¥Ù”ÕÍ”‰±½­•¸€œ¬¡É•…‘¥¹•ÍÌ¹‰±½­•ÉÌ¹±•¹Ñ ü=Á•¸¥Ñ•µÌè€œ­É•…‘¥¹•ÍÌ¹‰±½­•ÉÌ¹©½¥¸ œ°€œ¤è½¹™¥ÕÉ…Ñ¥½¸É•Ù¥•Ü½µÁ±•Ñ”ìÍ•Á…É…Ñ”…ÁÁÉ½Ù…°ÍÑ¥±°É•ÅÕ¥É•¸œ¤ì(€€€€€ô•±Í”ÍÑ…ÑÕÌ¹Ñ•áÑ½¹Ñ•¹Ğô…±Õ±…Ñ¥½¸•¹¥¹”Í¡…‘½ÜÕ¹…Ù…¥±…‰±”è€œ¬¡İ¥¹‘½Ü¹}}ÈÀÄÁM¡…‘½İÉÉ½ÉñğU¹­¹½İ¸…±Õ±…Ñ¥½¸•ÉÉ½Èœ¤ì(€€€ô(€ôì(€™Õ¹Ñ¥½¸µ…­•¥•±¡Á…É•¹Ğ±±…‰•°±Ñ…œ±Ù…±Õ”±½ÁÑ¥½¹Ì±¥Ñ•´±¥¹‘•à±­•ä¥ì(€€€½¹ÍĞİÉ…Àõ‘½Õµ•¹Ğ¹É•…Ñ•±•µ•¹Ğ ±…‰•°œ¤íİÉ…À¹ÍÑå±”¹ÍÍQ•áĞô‘¥ÍÁ±…äé¥¹±¥¹”µ™±•àí™±•àµ‘¥É•Ñ¥½¸é½±Õµ¸í…ÀèÉÁàíµ¥¸µİ¥‘Ñ èÄÀÕÁàí™½¹ĞµÍ¥é”èÄÅÁàíµ…É¥¸èÍÁà€ÕÁà€ÍÁà€Àìœì(€€€½¹ÍĞ…ÁÑ¥½¸õ‘½Õµ•¹Ğ¹É•…Ñ•±•µ•¹Ğ ÍÁ…¸œ¤í…ÁÑ¥½¸¹Ñ•áÑ½¹Ñ•¹Ğõ±…‰•°íİÉ…À¹…ÁÁ•¹‘¡¥±¡…ÁÑ¥½¸¤ì(€€€½¹ÍĞ•°õ‘½Õµ•¹Ğ¹É•…Ñ•±•µ•¹Ğ¡Ñ…œ¤í•°¹ÍÑå±”¹ÍÍQ•áĞôµ…àµİ¥‘Ñ èÄÔÁÁàíµ¥¸µİ¥‘Ñ èäÁÁàíÁ…‘‘¥¹œèÕÁàí‰½É‘•ÈèÅÁàÍ½±¥€‰Õ”Äí‰½É‘•ÈµÉ…‘¥ÕÌèÕÁàí™½¹ĞµÍ¥é”èÄÉÁàìœì(€€€¥˜¡Ñ…œôôôÍ•±•Ğœ¥ì(€€€€€½ÁÑ¥½¹Ì¹™½É… ¡™Õ¹Ñ¥½¸¡½ÁĞ¥í½¹ÍĞ¼õ‘½Õµ•¹Ğ¹É•…Ñ•±•µ•¹Ğ ½ÁÑ¥½¸œ¤í¼¹Ù…±Õ”öÚîÆ­y
