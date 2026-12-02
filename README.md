@@ -24,4 +24,31 @@ CR-PROT-001 fixes the actual root cause by adding a root-level `index.html` boot
 Live production URL was tested using a real browser session:
 
 - HTTPS navigation succeeded and returned HTTP 200.
-- Correct page title: `Covorro | Philip¶»§q«^
+- Correct page title: `Covorro | Philippines E-Invoicing Prototype`.
+- All four bundle-part requests completed; no failed network requests.
+- Application dashboard rendered.
+- Navigated to E-Invoice Dashboard and confirmed invoice table and seeded invoice records.
+- Opened Create Invoice and confirmed the Invoice & Party workflow rendered.
+- No browser page errors or console errors during the smoke test.
+
+This is a recovered frontend prototype. BIR submission and customer email delivery must be treated as simulated unless separately integrated and approved.
+
+## Rebuild source
+
+Run:
+
+```bash
+python3 rebuild_source.py
+```
+
+This reconstructs `index.html` from the checked-in compressed source parts and verifies the source SHA-256:
+
+`117b3d9c09c86d14b3ad38e1c263660632781c33c0b313e93c2d8d3705c7e237`
+
+## Release discipline
+
+Keep this repository as the source of truth. Use a separate approved CR for every subsequent change, preserve previous release references, and verify the live production URL before reporting any deployment as complete.
+
+### CR-PROT-010 credit-note ledger persistence
+
+The optional PostgreSQL adapter is in `src/postgres-credit-note-store.js`; its schema is in `db/migrations/001_credit_note_ledger.sql`. It expects a `pg`-compatible Pool supplied by a server-side application. The prototype does not bundle `pg`, hold database credentials, or connect to any database. Apply the migration only to an isolated test database after DBA review. Production use requires separate approval.

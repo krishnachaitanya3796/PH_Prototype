@@ -15,4 +15,10 @@ assert.equal(credit.recalculationValidation.originalPolicySnapshotLocked,true);
 assert.equal(credit.policySnapshot.vatRateBps,1200);
 assert.equal(credit.lineCreditSummary['L-001'].remainingAfterCredit,'56.00');
 assert.equal(credit.recalculationValidation.lineLevelCumulativeLimitsEnforced,true);
-assert.throws(()=>E.recalculateCreditNote(snapshot,'56.00','0.00',{...refs,recalculationInput:{...refs.re¶»§q«^
+assert.throws(()=>E.recalculateCreditNote(snapshot,'56.00','0.00',{...refs,recalculationInput:{...refs.recalculationInput,lines:[{originalLineId:'L-001',quantity:1,unitPriceInc:'55.99'}]}}),/does not match requested/);
+assert.throws(()=>E.recalculateCreditNote(snapshot,'56.00','0.00',{...refs,recalculationInput:undefined}),/recalculationInput is required/);
+assert.throws(()=>E.recalculateCreditNote(snapshot,'56.00','0.00',{...refs,PrevUniqueId:'WRONG'}),/PrevUniqueId does not match/);
+assert.throws(()=>E.recalculateCreditNote(snapshot,'53.00','0.00',{...refs,alreadyCreditedLines:{'L-001':'60.00'},recalculationInput:{...refs.recalculationInput,lines:[{originalLineId:'L-001',quantity:1,unitPriceInc:'53.00'}]}}),/remaining original line balance/);
+assert.throws(()=>E.recalculateCreditNote(snapshot,'56.00','0.00',{...refs,recalculationInput:{...refs.recalculationInput,lines:[{quantity:1,unitPriceInc:'56.00'}]}}),/originalLineId is required/);
+assert.throws(()=>E.recalculateCreditNote(snapshot,'56.00','0.00',{...refs,recalculationInput:{...refs.recalculationInput,lines:[{originalLineId:'UNKNOWN',quantity:1,unitPriceInc:'56.00'}]}}),/does not exist/);
+console.log('PASS: 13 full credit-note recalculation and line-limit assertions');

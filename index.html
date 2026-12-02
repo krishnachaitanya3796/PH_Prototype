@@ -32,12 +32,176 @@
       const compressed = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) compressed[i] = binary.charCodeAt(i);
       if (!('DecompressionStream' in window)) throw new Error('This browser does not support gzip decompression');
-      const html = await new Response(
+      let html = await new Response(
         new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))
       ).text();
       if (!html.includes('Covorro | Philippines E-Invoicing Prototype')) {
         throw new Error('The downloaded application bundle failed its content check');
       }
+
+      // CR-PROT-007: the Review & Submit button is created dynamically by the invoice wizard.
+      // Change only its visible label; preserve the existing click handler and submission behaviour.
+      const submitLabelAnchor = "next.textContent=n===4?'Submit to BIR':'Continue'";
+      if (!html.includes(submitLabelAnchor)) {
+        throw new Error('CR-PROT-009 could not find the Review & Submit button label source');
+      }
+      html = html.replace(submitLabelAnchor, "next.textContent=n===4?'Submit':'Continue'");
+      if (html.includes(submitLabelAnchor)) {
+        throw new Error('CR-PROT-009 failed to update the Review & Submit button label');
+      }
+
+      // CR-PROT-005: isolated UI transformation of the recovered prototype HTML.
+      const headerStart = html.indexOf('<div class="profile">');
+      const headerEnd = html.indexOf('</div></header>', headerStart) + '</div></header>'.length;
+      if (headerStart < 0 || headerEnd <= headerStart) throw new Error('CR-PROT-005 header anchor not found');
+      const headerReplacement = `<div class="profile"><button id="settingsTrigger" class="settings-trigger" aria-label="Settings" aria-expanded="false" onclick="toggleSettingsMenu(event)">⚙</button><button class="avatar" onclick="toggleUserMenu()" aria-label="User menu">SK <span class="avatar-caret">⌄</span></button><div id="userMenu" class="user-menu hidden"><b>Sandeep Kumar</b><small>Member Since : 15-11-2026</small><button onclick="showPage('login')">Sign Out</button></div></div></header>`;
+      html = html.slice(0, headerStart) + headerReplacement + html.slice(headerEnd);
+      const settingsMenu = '<div id="settingsMenu" class="settings-popover hidden" role="menu"><div class="settings-popover-column"><h3>E-Invoice</h3><button data-setting-menu="tax">▤ Tax Classification &amp; VAT</button><button data-setting-menu="bir">▤ BIR EIS Credentials</button><button data-setting-menu="permit">▤ Permit to Issue</button><button data-setting-menu="documents">▤ Registration documents</button><button data-setting-menu="audit">▤ Audit Trail</button><button data-setting-menu="mfa">♙ Multi-Factor Authentication</button><button data-setting-menu="webhook">☷ Webhook Settings</button><button data-setting-menu="validations">☷ Custom Validations</button><button data-setting-menu="sftp">☷ SFTP Configuration</button></div><div class="settings-popover-column"><h3>General Settings</h3><button data-setting-menu="account">♙ My Account</button><button data-setting-menu="users">♙ User / Role Management</button><button data-setting-menu="password">▤ Password Enforcement Policy</button><button data-setting-menu="subscription">▣ Manage Subscription</button><button data-setting-menu="sso">♙ SSO Settings</button><button data-setting-menu="ip">▤ IP Whitelisting</button><button data-setting-menu="release">☷ Release Notes</button></div></div>';
+      html = html.replace('</header>', '</header>' + settingsMenu);
+      const oldDashboardHead = '<section id="invoices" class="page hidden"><div class="pagehead"><h1>E-Invoice Dashboard</h1><span class="subtle">November 2026</span></div>';
+      const newDashboardHead = '<section id="invoices" class="page hidden"><div class="pagehead dashboard-pagehead"><h1>E-Invoice Dashboard</h1><div class="business-profile-inline"><strong>Pacific Horizon Business Solutions Inc.</strong><span>TIN - 284671935</span><a href="#" onclick="event.preventDefault();showPage(\'settings\');renderSetting(\'account\')">View Profile</a></div></div><div class="dashboard-period subtle">November 2026</div>';
+      if (!html.includes(oldDashboardHead)) throw new Error('CR-PROT-005 dashboard heading anchor not found');
+      html = html.replace(oldDashboardHead, newDashboardHead);
+      html = html.replace('<button data-setting="subscription">Manage Subscription</button><div class="group">E-Invoice</div>', '<button data-setting="subscription">Manage Subscription</button><button data-setting="release">Release Notes</button><div class="group">E-Invoice</div>');
+      html = html.replace('<button data-setting="sftp">SFTP Configuration</button><div class="group">Other</div><button data-setting="release">Release Notes</button>', '<button data-setting="sftp">SFTP Configuration</button>');
+      const sidebarAnchor = '<button data-setting="bir">BIR EIS Credentials</button><button data-setting="permit">Permit to Issue</button>';
+      const sidebarReplacement = '<button data-setting="bir">BIR EIS Credentials</button><button data-setting="submission">Submission Settings</button><button data-setting="permit">Permit to Issue</button>';
+      if (!html.includes(sidebarAnchor)) throw new Error('CR-PROT-008 settings sidebar anchor not found');
+      html = html.replace(sidebarAnchor, sidebarReplacement);
+      const settingViewAnchor = 'release:`<div class="settings-card"><h2>Release Notes</h2>';
+      const submissionView = 'submission:`<div class="settings-card cr-submission-card"><div class="cr-submission-heading"><div><h2>Submission Settings</h2><p class="subtle">What Submit does once an invoice has passed validation and received its number.</p></div><span class="cr-platform-default">Platform default</span></div><div class="cr-submission-option"><div><strong>Send to the customer and submit to BIR automatically</strong><p>After Submit, the invoice is checked, gets its invoice number, is e-mailed to the buyer and is submitted to BIR, with no further step. When turned off, new invoices are sent and submitted from the E-Invoice List (Send to Customer, Submit to BIR).</p></div><label class="cr-switch"><input id="crAutoSend" type="checkbox" disabled><span></span></label></div><div class="cr-submission-option"><div><strong>Retry the BIR submission automatically</strong><p>When BIR cannot be reached, the invoice stays Pending BIR Submission with its number and is submitted again automatically until BIR receives it. The invoice is never created or numbered twice.</p></div><label class="cr-switch"><input id="crAutoRetry" type="checkbox" disabled><span></span></label></div><div class="cr-submission-footer"><span id="crSubmissionSaved" class="pill green">✓ Saved</span><div><button id="crSubmissionCancel" class="btn hidden" type="button">Cancel</button> <button id="crSubmissionEdit" class="btn" type="button">✎ Edit</button><button id="crSubmissionSave" class="btn primary hidden" type="button">Save</button></div></div><p class="cr-submission-note">Prototype configuration only. These settings do not trigger real customer emails, BIR submissions or automatic retries.</p></div>`,';
+      if (!html.includes(settingViewAnchor)) throw new Error('CR-PROT-008 setting view anchor not found');
+      html = html.replace(settingViewAnchor, submissionView + settingViewAnchor);
+      const menuAnchor = '<button data-setting-menu="bir">▤ BIR EIS Credentials</button><button data-setting-menu="permit">▤ Permit to Issue</button>';
+      const menuReplacement = '<button data-setting-menu="bir">▤ BIR EIS Credentials</button><button data-setting-menu="submission">☷ Submission Settings</button><button data-setting-menu="permit">▤ Permit to Issue</button>';
+      if (!html.includes(menuAnchor)) throw new Error('CR-PROT-008 settings menu anchor not found');
+      html = html.replace(menuAnchor, menuReplacement);
+      const crCss = `
+/* CR-PROT-005 */
+/* CR-PROT-006: remove duplicate business profile and dynamic current-month label */
+#invoices .business-profile-inline{display:none!important}
+.profile .cr-business-profile{display:none!important}
+#invoices .pagehead > .dashboard-period{display:none!important}
+
+.profile{position:relative;gap:12px}.settings-trigger{width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#dcecff;font-size:21px;cursor:pointer;display:grid;place-items:center}.settings-trigger:hover,.settings-trigger[aria-expanded="true"]{background:#1d4d84}.avatar{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-width:42px;cursor:pointer}.avatar-caret{font-size:13px;font-weight:400}.settings-popover{position:fixed;right:76px;top:66px;z-index:50;width:min(540px,calc(100vw - 28px));display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:16px;background:#fff;border:1px solid #e1e7ee;border-radius:15px;box-shadow:0 8px 28px #102c5030;color:#18375f}.settings-popover.hidden{display:none}.settings-popover-column{min-width:0}.settings-popover-column h3{font-size:14px;font-weight:650;background:#f3f5f7;border-radius:20px;padding:11px 14px;margin:0 0 10px;text-align:center}.settings-popover-column button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 8px;border:0;border-radius:7px;background:transparent;color:#334b67;text-align:left;font-size:12px;cursor:pointer}.settings-popover-column button:hover{background:#edf5fc;color:#123d79}.settings-popover-column button{white-space:normal}.dashboard-pagehead{align-items:center}.business-profile-inline{margin-left:auto;display:grid;grid-template-columns:auto auto;column-gap:12px;row-gap:4px;align-items:center;text-align:right;color:#18375f;font-size:13px}.business-profile-inline strong{font-weight:500}.business-profile-inline span{grid-column:1;grid-row:2}.business-profile-inline a{grid-column:2;grid-row:1 / span 2;color:#397ebd;font-size:12px;text-decoration:underline}.dashboard-period{margin:-15px 0 18px;text-align:right;font-size:12px}@media(max-width:700px){.settings-popover{right:10px;top:62px;grid-template-columns:1fr;max-height:75vh;overflow:auto}.business-profile-inline{grid-template-columns:1fr;text-align:left;margin-left:0}.business-profile-inline span,.business-profile-inline a{grid-column:1;grid-row:auto}.dashboard-pagehead{align-items:flex-start;flex-direction:column}}
+`;
+      html = html.replace('</style>', crCss + "/* CR-PROT-008: Submission Settings */\n.cr-submission-card{max-width:920px;padding:22px}\n.cr-submission-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}\n.cr-submission-heading h2{margin:0 0 5px}.cr-submission-heading p{margin:0;max-width:660px}\n.cr-platform-default{white-space:nowrap;background:#eaf4f2;color:#356f69;border-radius:16px;padding:5px 10px;font-size:11px;font-weight:600}\n.cr-submission-option{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:16px 14px;border:1px solid #dce3e9;border-radius:9px;margin-top:10px;background:#fff}\n.cr-submission-option strong{font-size:13px;color:#263b52}.cr-submission-option p{font-size:12px;line-height:1.5;color:#64748b;margin:5px 0 0;max-width:700px}\n.cr-switch{position:relative;display:inline-flex;flex:0 0 38px;width:38px;height:20px}.cr-switch input{position:absolute;opacity:0;width:1px;height:1px}\n.cr-switch span{position:absolute;inset:0;background:#b8c5d1;border-radius:20px;cursor:pointer;transition:.18s}\n.cr-switch span:before{content:\"\";position:absolute;width:14px;height:14px;left:3px;top:3px;background:white;border-radius:50%;transition:.18s;box-shadow:0 1px 3px #0002}\n.cr-switch input:checked+span{background:#83b5dd}.cr-switch input:checked+span:before{transform:translateX(18px)}\n.cr-switch input:disabled+span{cursor:default;opacity:.85}\n.cr-submission-footer{display:flex;align-items:center;justify-content:space-between;margin-top:16px}\n.cr-submission-note{font-size:11px;color:#7b8794;margin:14px 0 0}\n@media(max-width:650px){.cr-submission-heading{flex-direction:column}.cr-submission-option{align-items:flex-start}.cr-submission-footer{gap:12px;flex-wrap:wrap}}\n" + '</style>');
+      const crJs = `
+function toggleSettingsMenu(ev){if(ev)ev.stopPropagation();const menu=document.getElementById('settingsMenu'),trigger=document.getElementById('settingsTrigger');const opening=menu.classList.contains('hidden');menu.classList.toggle('hidden',!opening);trigger.setAttribute('aria-expanded',String(opening));if(opening)document.getElementById('userMenu')?.classList.add('hidden')}
+document.querySelectorAll('[data-setting-menu]').forEach(button=>button.addEventListener('click',()=>{const key=button.dataset.settingMenu;showPage('settings');renderSetting(key);document.getElementById('settingsMenu').classList.add('hidden');document.getElementById('settingsTrigger').setAttribute('aria-expanded','false')}));
+document.addEventListener('click',ev=>{const menu=document.getElementById('settingsMenu'),trigger=document.getElementById('settingsTrigger');if(menu&&!menu.contains(ev.target)&&!trigger.contains(ev.target)){menu.classList.add('hidden');trigger.setAttribute('aria-expanded','false')}const user=document.getElementById('userMenu'),avatar=document.querySelector('.avatar');if(user&&!user.classList.contains('hidden')&&!user.contains(ev.target)&&!avatar.contains(ev.target))user.classList.add('hidden')});
+`;
+      const cr010Js = `/* CR-PROT-010: line tax classification, statutory allocation capture and non-authoritative engine shadow. */
+(function(){
+  const Engine=window.CovorroCalculationEngine;
+  if(!Engine||typeof Engine.calculate!=='function')throw new Error('CR-PROT-010 calculation engine failed to load');
+  if(typeof window.p3render!=='function'||typeof window.p3sync!=='function')throw new Error('CR-PROT-010 invoice workflow hooks were not found');
+  phase3State.items.forEach(function(x){if(!x.taxClass)x.taxClass='VATABLE';if(!Array.isArray(x.allocations))x.allocations=[];});
+  const originalRender=window.p3render;
+  const originalSync=window.p3sync;
+  function shadow(){
+    const sellerType=phase3State.seller.type==='Non-VAT Registered'?'NON_VAT':phase3State.seller.type==='VAT Registered'?'VAT_REGISTERED':null;
+    if(!sellerType)throw new Error('Registered Business Enterprise seller tax treatment requires a confirmed configuration.');
+    const lines=phase3State.items.map(function(x,i){
+      const allocs=(x.allocations||[]).filter(function(a){return a&&a._active!==false&&(a.category||a.eligibleGross||a.beneficiaryName||a.beneficiaryIdNumber||a.beneficiaryIdType);}).map(function(a,j){
+        if(!a.category)throw new Error('Line '+(i+1)+', allocation '+(j+1)+': select SC or PWD');
+        if(!x.itemCategory||!String(x.itemCategory).trim())throw new Error('Line '+(i+1)+': enter the item category for statutory eligibility review');
+        if(!a.portionId){a.portionId='CRP010-'+(window.crypto&&typeof window.crypto.randomUUID==='function'?window.crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));if(typeof window.p3save==='function')window.p3save(false);}
+        return {category:a.category,eligibleGross:a.eligibleGross||0,portionId:a.portionId,beneficiary:{name:a.beneficiaryName||'',idType:a.beneficiaryIdType||'',idNumber:a.beneficiaryIdNumber||''}};
+      });
+      return {description:x.name||x.description||('Line '+(i+1)),quantity:x.qty||1,unitPriceInc:x.price||0,taxClass:x.taxClass||'VATABLE',regularDiscount:x.regular||0,specialDiscount:x.special||0,itemCategory:x.itemCategory||'',allocations:allocs};
+    });
+    const totals=phase3State.totals||{},withholding={};
+    [['EWT','incomeWithheld'],['VAT','vatWithheld'],['PERCENTAGE','taxPercent']].forEach(function(pair){const v=totals[pair[1]];if(v!==undefined&&v!==null&&String(v).trim()!==''&&Number(v)!==0)withholding[pair[0]]={amount:v};});
+    return Engine.calculate({sellerType:sellerType,lines:lines,otherTaxable:totals.otherTaxable||0,otherTaxableBasis:totals.otherTaxableBasis||'',nonTaxableCharges:totals.otherNonTaxable||0,withholding:withholding,strictScPwd:true});
+  }
+  window.__cr010ShadowResult=null;
+  window.__cr010ShadowError=null;
+  window.p3sync=function(){
+    originalSync();
+    try{window.__cr010ShadowResult=shadow();window.__cr010ShadowError=null;}
+    catch(e){window.__cr010ShadowResult=null;window.__cr010ShadowError=e.message;}
+    const status=document.getElementById('cr010-shadow-status');
+    if(status){
+      if(window.__cr010ShadowResult){
+        const b=window.__cr010ShadowResult.buckets,d=window.__cr010ShadowResult.statutoryDiscounts||{};
+        const readiness=window.__cr010ShadowResult.policyReadiness||{status:'CONFIGURATION_REQUIRED',blockers:['POLICY_READINESS_NOT_AVAILABLE']};
+        status.textContent='Calculation engine shadow (not used for invoice totals): VATable base ₱ '+b.vatableSales+' · VAT ₱ '+b.vatAmount+' · Zero-rated ₱ '+b.zeroRatedSales+' · VAT-exempt ₱ '+b.vatExemptSales+' · VAT removed ₱ '+b.vatExemptedTotal+' · SC ₱ '+(d.SC||'0.00')+' · PWD ₱ '+(d.PWD||'0.00')+' · Other taxable revenue ₱ '+window.__cr010ShadowResult.otherTaxableGross+' · Non-taxable charges ₱ '+window.__cr010ShadowResult.nonTaxableCharges+' · Withholding ₱ '+window.__cr010ShadowResult.withholdingTotal+' · Gross due ₱ '+window.__cr010ShadowResult.grossAmountDue+' · Net due ₱ '+window.__cr010ShadowResult.totalAmountDue+'. Policy gate: '+readiness.status+'; authoritative use blocked. '+(readiness.blockers.length?'Open items: '+readiness.blockers.join(', '):'Configuration review complete; separate approval still required.');
+      } else status.textContent='Calculation engine shadow unavailable: '+(window.__cr010ShadowError||'Unknown calculation error');
+    }
+  };
+  function makeField(parent,label,tag,value,options,item,index,key){
+    const wrap=document.createElement('label');wrap.style.cssText='display:inline-flex;flex-direction:column;gap:2px;min-width:105px;font-size:11px;margin:3px 5px 3px 0;';
+    const caption=document.createElement('span');caption.textContent=label;wrap.appendChild(caption);
+    const el=document.createElement(tag);el.style.cssText='max-width:150px;min-width:90px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;font-size:12px;';
+    if(tag==='select'){
+      options.forEach(function(opt){const o=document.createElement('option');o.value=opt[0];o.textContent=opt[1];el.appendChild(o);});
+    } else {el.type=key==='eligibleGross'?'number':'text';if(key==='eligibleGross'){el.min='0';el.step='0.01';}el.placeholder=label;}
+    el.value=value==null?'':String(value);
+    el.addEventListener('change',function(){
+      if(key==='eligibleGross'&&el.value!==''&&!/^\d+(\.\d{1,2})?$/.test(el.value)){el.setCustomValidity('Enter a valid amount with up to 2 decimal places');el.reportValidity();return;}
+      if(key==='eligibleGross')el.setCustomValidity('');
+      if(key==='category'||key==='beneficiaryName'||key==='beneficiaryIdNumber'||key==='beneficiaryIdType'||key==='eligibleGross')item.allocations[index][key]=el.value;
+      else item[key]=el.value;
+      if(typeof window.p3save==='function')window.p3save(false);
+      window.p3render();
+    });
+    wrap.appendChild(el);parent.appendChild(wrap);return el;
+  }
+  function addStatutoryCell(tr,item,lineIndex){
+    const td=document.createElement('td');td.style.cssText='min-width:260px;vertical-align:top;';
+    const details=document.createElement('details');
+    if((item.allocations||[]).some(function(a){return a&&a.category;}))details.open=true;
+    const summary=document.createElement('summary');summary.textContent='SC / PWD eligibility & beneficiary';summary.style.cssText='cursor:pointer;font-size:12px;font-weight:600;';details.appendChild(summary);
+    makeField(details,'Item category (for eligibility review)','input',item.itemCategory||'',null,item,0,'itemCategory');
+    const note=document.createElement('p');note.textContent='Record the item category. Eligibility must still be checked against the approved statutory policy configuration; this shadow does not certify eligibility.';note.style.cssText='font-size:10px;color:#64748b;max-width:300px;margin:4px 0;';details.appendChild(note);
+    (item.allocations||[]).forEach(function(a,j){
+      const group=document.createElement('div');group.style.cssText='border-top:1px solid #e2e8f0;margin-top:6px;padding-top:4px;';
+      const head=document.createElement('div');head.textContent='Beneficiary allocation '+(j+1);head.style.cssText='font-size:11px;font-weight:600;margin:3px 0;';group.appendChild(head);
+      makeField(group,'Discount type','select',a.category||'', [['','Select'],['SC','Senior Citizen'],['PWD','PWD']],item,j,'category');
+      makeField(group,'Eligible gross (₱)','input',a.eligibleGross||'',null,item,j,'eligibleGross');
+      makeField(group,'Beneficiary name','input',a.beneficiaryName||'',null,item,j,'beneficiaryName');
+      makeField(group,'ID type','select',a.beneficiaryIdType||'', [['','Select ID'],['SC_ID','Senior Citizen ID'],['PWD_ID','PWD ID'],['GOVERNMENT_ID','Government-issued ID'],['OTHER','Other']],item,j,'beneficiaryIdType');
+      makeField(group,'ID number','input',a.beneficiaryIdNumber||'',null,item,j,'beneficiaryIdNumber');
+      const remove=document.createElement('button');remove.type='button';remove.textContent='Remove allocation';remove.style.cssText='font-size:11px;margin:3px 0;padding:4px 7px;';
+      remove.addEventListener('click',function(){item.allocations.splice(j,1);if(typeof window.p3save==='function')window.p3save(false);window.p3render();});group.appendChild(remove);details.appendChild(group);
+    });
+    const add=document.createElement('button');add.type='button';add.textContent='+ Add beneficiary';add.style.cssText='font-size:11px;margin-top:6px;padding:5px 8px;';
+    add.addEventListener('click',function(){item.allocations=item.allocations||[];item.allocations.push({_active:true,category:'',eligibleGross:'',beneficiaryName:'',beneficiaryIdType:'',beneficiaryIdNumber:''});if(typeof window.p3save==='function')window.p3save(false);window.p3render();});
+    details.appendChild(add);td.appendChild(details);tr.appendChild(td);
+  }
+  window.p3render=function(){
+    originalRender();
+    const table=document.querySelector('.p3-items');
+    if(table){
+      const head=table.querySelector('thead tr');
+      if(head&&!head.querySelector('[data-cr010-tax-heading]')){const th=document.createElement('th');th.textContent='Tax Classification';th.dataset.cr010TaxHeading='1';head.insertBefore(th,head.cells[9]||null);}
+      if(head&&!head.querySelector('[data-cr010-statutory-heading]')){const th=document.createElement('th');th.textContent='Statutory discount allocation';th.dataset.cr010StatutoryHeading='1';head.appendChild(th);}
+      table.querySelectorAll('tbody tr').forEach(function(tr,i){
+        const item=phase3State.items[i];if(!item)return;
+        if(!tr.querySelector('select[data-key="taxClass"]')){
+          const td=document.createElement('td'),select=document.createElement('select');
+          select.dataset.item=String(i);select.dataset.key='taxClass';select.setAttribute('aria-label','Tax classification for line '+(i+1));
+          [['VATABLE','VATable'],['ZERO_RATED','Zero-Rated'],['VAT_EXEMPT','VAT Exempt']].forEach(function(pair){const o=document.createElement('option');o.value=pair[0];o.textContent=pair[1];o.selected=(item.taxClass||'VATABLE')===pair[0];select.appendChild(o);});
+          td.appendChild(select);tr.insertBefore(td,tr.cells[9]||null);select.addEventListener('change',window.p3itemChange);
+        }
+        if(!tr.querySelector('[data-cr010-statutory-cell]')){addStatutoryCell(tr,item,i);tr.lastElementChild.dataset.cr010StatutoryCell='1';}
+      });
+    }
+    const step=Number(document.getElementById('invoiceStepContent')&&document.getElementById('invoiceStepContent').dataset.step||0);
+    if(step===5){const summary=document.getElementById('p3summary');if(summary&&!document.getElementById('cr010-other-taxable-basis')){const wrap=document.createElement('label');wrap.className='p3-help';wrap.textContent='Other Taxable Revenue basis ';const select=document.createElement('select');select.id='cr010-other-taxable-basis';select.innerHTML='<option value="">Select VAT basis</option><option value="VAT_INCLUSIVE">VAT-inclusive amount</option><option value="VAT_EXCLUSIVE">VAT-exclusive amount</option>';select.value=(phase3State.totals&&phase3State.totals.otherTaxableBasis)||'';select.addEventListener('change',function(){phase3State.totals=phase3State.totals||{};phase3State.totals.otherTaxableBasis=select.value;if(typeof window.p3save==='function')window.p3save(false);window.p3sync();});wrap.appendChild(select);summary.insertAdjacentElement('afterend',wrap);}if(summary&&!document.getElementById('cr010-shadow-status')){const p=document.createElement('p');p.id='cr010-shadow-status';p.className='p3-help';p.setAttribute('role','status');summary.insertAdjacentElement('afterend',p);}}
+    window.p3sync();
+  };
+  window.p3sync();
+})();
+`;
+      html = html.slice(0, html.lastIndexOf('</body>')) + '<scr' + 'ipt src="/src/calculation-engine.js"></scr' + 'ipt><scr' + 'ipt>' + cr010Js + '</scr' + 'ipt>' + html.slice(html.lastIndexOf('</body>'));
+      const bodyEnd = html.lastIndexOf('</body>');
+      const cr008Js = "/* CR-PROT-008 local-only settings persistence */\n(function(){\n const KEY='covorro.prototype.submissionSettings.v1', DEFAULTS={autoSendAndSubmit:true,autoRetryBIR:true};\n function read(){try{const raw=localStorage.getItem(KEY);if(!raw)return {...DEFAULTS};const v=JSON.parse(raw);if(!v||typeof v.autoSendAndSubmit!=='boolean'||typeof v.autoRetryBIR!=='boolean')return {...DEFAULTS};return {autoSendAndSubmit:v.autoSendAndSubmit,autoRetryBIR:v.autoRetryBIR};}catch(e){console.warn('Submission settings read failed; defaults applied.',e);return {...DEFAULTS};}}\n function edit(on){['crAutoSend','crAutoRetry'].forEach(id=>{const e=document.getElementById(id);if(e)e.disabled=!on;});document.getElementById('crSubmissionEdit')?.classList.toggle('hidden',on);document.getElementById('crSubmissionSave')?.classList.toggle('hidden',!on);document.getElementById('crSubmissionCancel')?.classList.toggle('hidden',!on);}\n function load(){const v=read(),a=document.getElementById('crAutoSend'),b=document.getElementById('crAutoRetry');if(!a||!b)return;a.checked=v.autoSendAndSubmit;b.checked=v.autoRetryBIR;edit(false);}\n function save(){const a=document.getElementById('crAutoSend'),b=document.getElementById('crAutoRetry');if(!a||!b)return;try{localStorage.setItem(KEY,JSON.stringify({autoSendAndSubmit:a.checked,autoRetryBIR:b.checked}));document.getElementById('crSubmissionSaved').textContent='✓ Saved';edit(false);if(typeof toast==='function')toast('Submission Settings saved on this device.');}catch(e){console.error('Submission Settings save failed.',e);if(typeof toast==='function')toast('Unable to save settings in this browser. Check storage permissions and try again.');}}\n document.addEventListener('click',e=>{if(e.target?.id==='crSubmissionEdit')edit(true);if(e.target?.id==='crSubmissionCancel')load();if(e.target?.id==='crSubmissionSave')save();});\n const original=window.renderSetting;if(typeof original==='function')window.renderSetting=function(k){original(k);if(k==='submission')load();};\n})();";
+      html = html.slice(0, html.lastIndexOf('</body>')) + '<scr' + 'ipt>' + cr008Js + '</scr' + 'ipt>' + html.slice(html.lastIndexOf('</body>'));
+      if (bodyEnd < 0) throw new Error('CR-PROT-005 body anchor not found');
+      html = html.slice(0, bodyEnd) + '<scr' + 'ipt>' + crJs + '</scr' + 'ipt>' + html.slice(bodyEnd);
+
       document.open();
       document.write(html);
       document.close();
